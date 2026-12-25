@@ -1,22 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ZURA ABC GPU Importer | ZURA VFX</title>
-<meta name="description" content="Bake Alembic poly-mesh animation into native Blender shape keys through direct sample reads.">
+<meta name="description" content="Turn an Alembic mesh into editable Blender shape keys. Download ZURA ABC GPU Importer 0.2.2 for 64-bit Windows and check which Blender versions have been tested.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:title" content="ZURA ABC GPU Importer | ZURA VFX">
-<meta property="og:description" content="Bake Alembic poly-mesh animation into native Blender shape keys through direct sample reads.">
+<meta property="og:description" content="Turn an Alembic mesh into editable Blender shape keys. Download ZURA ABC GPU Importer 0.2.2 for 64-bit Windows and check which Blender versions have been tested.">
 <meta property="og:type" content="website">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("reveal-ready");}</script>
 <style>
+@font-face{font-family:"Inter Tight";font-weight:100 900;font-style:normal;font-display:swap;src:url("inter-tight-latin.woff2") format("woff2")}
 :root{
   --canvas:#ffffff; --ink:#111111; --muted:#686868;
-  --well:#e8e8e8; --well-deep:#dedede; --line:#d2d2d2; --blue:#5f6fff;
+  --well:#e8e8e8; --well-deep:#dedede; --line:#d2d2d2; --blue:#5f6fff; --blue-ink:#3546ca;
   --page-pad:clamp(18px,3vw,48px); --max:1240px; --header:78px;
 }
 *{box-sizing:border-box}
@@ -27,7 +26,7 @@ img,video{max-width:100%;display:block}
 figure{margin:0}
 h1,h2,h3,p{margin:0}
 h1,h2,h3,strong{font-weight:600}
-::selection{background:var(--blue);color:#fff}
+::selection{background:var(--blue-ink);color:#fff}
 a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
 .shell{width:min(100%,var(--max));margin-inline:auto;padding-inline:var(--page-pad)}
 
@@ -37,31 +36,38 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offse
 .site-header{position:sticky;top:0;z-index:50;background:#fffffff2;backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .site-header__inner{display:flex;align-items:center;justify-content:space-between;gap:24px;height:var(--header);width:min(100%,var(--max));margin-inline:auto;padding-inline:var(--page-pad)}
 .wordmark{font-weight:700;font-size:clamp(1.05rem,1.6vw,1.35rem);white-space:nowrap}
-.wordmark span{color:var(--blue)}
+.wordmark span{color:var(--blue-ink)}
 .site-nav{display:flex;align-items:center;gap:clamp(18px,2.6vw,40px);font-size:.86rem}
 .site-nav a{padding:6px 0;border-bottom:1px solid transparent;transition:color .16s,border-color .16s}
-.site-nav a:hover{color:var(--blue);border-color:var(--blue)}
+.site-nav a:hover{color:var(--blue-ink);border-color:var(--blue)}
 
-.intro{padding:clamp(56px,7vw,110px) 0 clamp(40px,5vw,72px)}
+.intro{padding:clamp(36px,4.2vw,70px) 0 clamp(40px,5vw,72px)}
 .kicker{color:var(--muted);text-transform:uppercase;font-size:.76rem}
-.intro h1{margin:18px 0 0;font-size:clamp(3rem,8vw,7.5rem);line-height:.84;max-width:16ch}
+.intro h1{margin:16px 0 0;font-size:clamp(2.5rem,6.2vw,5.8rem);line-height:1.03;max-width:18ch;text-wrap:balance}
 .lede{margin-top:22px;max-width:60ch;color:#303030;font-size:clamp(1.02rem,1.5vw,1.3rem)}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
 .btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 18px;border:1px solid var(--line);background:var(--canvas);font:inherit;font-weight:600;transition:border-color .16s,background-color .16s,color .16s}
-.btn:hover{border-color:var(--blue);background:var(--well);color:var(--blue)}
+.btn:hover{border-color:var(--blue);background:var(--well);color:var(--blue-ink)}
 .btn--primary{background:var(--ink);border-color:var(--ink);color:#fff}
 .btn--primary:hover{background:#000;border-color:#000;color:#fff}
 
-.media{margin-top:clamp(38px,5vw,64px)}
-.mask-frame{position:relative;border:1.25px solid var(--blue);background:var(--well-deep);aspect-ratio:16/9}
-.mask-frame img,.mask-frame video{width:100%;height:100%;object-fit:cover}
-.mask-point{position:absolute;z-index:2;width:7px;height:7px;border:1px solid var(--blue);background:var(--canvas);transform:translate(-50%,-50%)}
-.mask-point--tl{top:0;left:0}
-.mask-point--tr{top:0;left:100%}
-.mask-point--bl{top:100%;left:0}
-.mask-point--br{top:100%;left:100%}
+/* Keep the corner markers inside each figure, including their outer edges. */
+.media,.detail{padding:4px}
+.media{margin-top:clamp(28px,3.2vw,48px)}
+.mask-frame{display:block;position:relative;border:1.25px solid var(--blue);background:var(--well-deep);cursor:zoom-in}
+.mask-frame img{width:100%;height:auto}
+.media figcaption{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;margin-top:14px;font-size:.94rem;color:#444}
+.media figcaption a{text-decoration:underline;text-underline-offset:3px}
+.workflow{display:grid;grid-template-columns:minmax(0,1fr) 280px;align-items:start;gap:clamp(32px,7vw,96px)}
+.detail{width:min(100%,280px);justify-self:center}
+.detail img{height:auto}
+.mask-point{position:absolute;z-index:2;width:7px;height:7px;border:1px solid var(--blue);background:var(--canvas);pointer-events:none}
+.mask-point--tl{top:-4px;left:-4px}
+.mask-point--tr{top:-4px;right:-4px}
+.mask-point--bl{bottom:-4px;left:-4px}
+.mask-point--br{bottom:-4px;right:-4px}
 
-.band{border-top:1px solid var(--line);padding:clamp(46px,6vw,92px) 0}
+.band{scroll-margin-top:var(--header);border-top:1px solid var(--line);padding:46px 0;padding-block:clamp(46px,6vw,92px)}
 .band h2{font-size:clamp(1.9rem,3.6vw,3.4rem);line-height:1;max-width:24ch}
 .band .lede{margin-top:16px}
 
@@ -73,9 +79,12 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offse
 
 .steps{counter-reset:s}
 .steps li{counter-increment:s;display:grid;grid-template-columns:52px minmax(0,1fr);gap:clamp(14px,2vw,32px);padding:22px 0;border-bottom:1px solid var(--line)}
-.steps li::before{content:counter(s,decimal-leading-zero);color:var(--blue);font-weight:600;font-size:.9rem}
+.steps li::before{content:counter(s,decimal-leading-zero);color:var(--blue-ink);font-weight:600;font-size:.9rem}
 .steps .t{font-weight:600;font-size:clamp(1.02rem,1.6vw,1.35rem)}
-.steps .d{color:#444;font-size:.95rem;margin-top:6px;max-width:62ch}
+.steps .d{overflow-wrap:anywhere;color:#444;font-size:.95rem;margin-top:6px;max-width:62ch}
+.compat{margin-top:18px;line-height:1.5;color:#444}
+.compat a{text-decoration:underline;text-underline-offset:3px}
+.lede,.rows .d,.steps .d,.note{line-height:1.5}
 
 .note{margin-top:clamp(30px,4vw,54px);border-left:2px solid var(--blue);padding:4px 0 4px 20px;max-width:70ch;color:#333}
 .note b{display:block;margin-bottom:6px}
@@ -85,12 +94,13 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offse
 .site-footer__name{font-weight:600;color:var(--ink)}
 .site-footer p{color:var(--muted);font-size:.82rem;margin-top:5px}
 .site-footer nav{display:flex;flex-wrap:wrap;gap:24px;font-size:.85rem}
-.site-footer nav a:hover{color:var(--blue)}
+.site-footer nav a:hover{color:var(--blue-ink)}
 
 .reveal-ready [data-reveal]{transform:translateY(14px);transition:transform .7s cubic-bezier(.22,1,.36,1)}
 .reveal-ready [data-reveal].is-visible{transform:none}
 
 @media (max-width:820px){
+  .workflow{grid-template-columns:minmax(0,1fr)}
   :root{--header:62px}
   .site-nav{gap:16px;font-size:.8rem}
   .rows li{grid-template-columns:34px minmax(0,1fr);gap:8px 16px}
@@ -99,6 +109,11 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offse
 }
 @media (max-width:470px){
   .site-nav a:not(:last-child){display:none}
+  .actions{gap:8px;margin-top:22px}
+  .btn{justify-content:center;width:100%}
+  .media figcaption{font-size:.9rem}
+  .steps li{grid-template-columns:24px minmax(0,1fr);gap:8px 10px}
+  .intro h1{font-size:clamp(2.35rem,10.8vw,3rem)}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -114,7 +129,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offse
     <a class="wordmark" href="https://zuravfx.com" aria-label="ZURA VFX, home">ZURA <span>VFX</span></a>
     <nav class="site-nav" aria-label="Page navigation">
       <a href="https://github.com/ZURAVFX/ZURA-ABC-GPU-Importer">GitHub</a>
-      <a href="#install">Download</a>
+      <a href="#install">Install</a>
     </nav>
   </div>
 </header>
@@ -123,50 +138,73 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offse
   <div class="shell">
 
     <section class="intro">
-      <p class="kicker">Blender 5.1 / Windows 64-bit / Alembic</p>
-      <h1>Alembic to Blender shape keys, faster.</h1>
-      <p class="lede">ZURA ABC GPU Importer reads .abc mesh samples directly through a compiled Alembic backend, so large stable-topology caches become editable Blender shape keys without waiting on per-frame cache evaluation.</p>
+      <p class="kicker">ZURA ABC GPU Importer 0.2.2 / Windows 64-bit</p>
+      <h1>Alembic to Blender shape keys</h1>
+      <p class="lede">Bake an animated .abc mesh into editable shape keys. The add-on reads each sample directly from the cache, so Blender can skip evaluating the Alembic modifier on every frame.</p>
       <div class="actions">
-        <a class="btn btn--primary" href="https://github.com/ZURAVFX/ZURA-ABC-GPU-Importer/raw/refs/heads/main/dist/ZURA_ABC_GPU_Importer_Blender51_Win64.zip">Download add-on</a>
+        <a class="btn btn--primary" href="https://github.com/ZURAVFX/ZURA-ABC-GPU-Importer/raw/refs/heads/main/dist/ZURA_ABC_GPU_Importer_Blender51_Win64.zip">Download v0.2.2 for Windows</a>
         <a class="btn" href="https://github.com/ZURAVFX/ZURA-ABC-GPU-Importer">View on GitHub</a>
       </div>
-    </section>
-
-    <section class="band">
-      <h2>Built around the Alembic bottleneck.</h2>
-      <p class="lede">Alembic is excellent for moving geometry between DCCs, but heavy caches become frustrating when the animation has to become editable Blender data. This add-on targets that step directly.</p>
-      <ul class="rows" data-reveal>
-        <li><span class="n">01</span><span class="t">Direct .abc sample reads</span><span class="d">Reads samples through the Alembic C++ library rather than Blender's per-frame evaluation path.</span></li>
-        <li><span class="n">02</span><span class="t">Native shape keys</span><span class="d">Builds the result mesh once, then bakes the animation into shape keys.</span></li>
-        <li><span class="n">03</span><span class="t">Scan first</span><span class="d">Shows mesh, sample, vertex and face information before you commit to a bake.</span></li>
-      </ul>
-    </section>
-
-    <section class="band">
-      <h2>Scan, set the range, bake.</h2>
-      <p class="lede">The bake is cancelable, reports progress and status, and leaves already baked shape keys intact if you stop it.</p>
-      <ol class="steps" data-reveal>
-        <li><div><span class="t">Scan the Alembic file</span><p class="d">Confirm the mesh, sample count and topology before baking.</p></div></li>
-        <li><div><span class="t">Set the frame range</span><p class="d">Choose the start and end of the animation you want baked.</p></div></li>
-        <li><div><span class="t">Bake direct Alembic</span><p class="d">Write the animation into shape keys, with optional CUDA max-delta comparison on supported NVIDIA GPUs.</p></div></li>
-      </ol>
+      <p class="compat">Tested in Blender 5.1.1 and 5.3.0. <a href="#compatibility">What changed in 0.2.2?</a></p>
+      <figure class="media">
+        <a class="mask-frame" href="fast-baker-direct.png" aria-label="Open the full Blender screenshot">
+          <img src="fast-baker-direct.png" width="1720" height="950" fetchpriority="high" alt="Blender 5.3.0 showing the blue torus at frame 12 beside Fast Baker Direct, the Shape Keys list and the keyed timeline.">
+          <span class="mask-point mask-point--tl" aria-hidden="true"></span>
+          <span class="mask-point mask-point--tr" aria-hidden="true"></span>
+          <span class="mask-point mask-point--bl" aria-hidden="true"></span>
+          <span class="mask-point mask-point--br" aria-hidden="true"></span>
+        </a>
+        <figcaption><span>Blender 5.3.0 at frame 12. The 24 samples produced a Basis shape and 23 animated shape keys.</span><a href="fast-baker-direct.png">View full size</a></figcaption>
+      </figure>
     </section>
 
     <section class="band" id="install">
-      <h2>Install in Blender.</h2>
-      <p class="lede">A Windows 64-bit add-on built for Blender 5.1.</p>
+      <h2>Find the add-on in Blender</h2>
+      <p class="lede">Blender lists ZURA ABC GPU Importer as <strong>Fast Baker Direct ABC GPU</strong>.</p>
       <ol class="steps" data-reveal>
-        <li><div><span class="t">Download the ZIP</span><p class="d">ZURA_ABC_GPU_Importer_Blender51_Win64.zip</p></div></li>
-        <li><div><span class="t">Install from disk</span><p class="d">In Blender, open Edit, then Preferences, then Add-ons, choose Install from Disk and select the ZIP.</p></div></li>
-        <li><div><span class="t">Enable it and open the panel</span><p class="d">Enable Fast Baker Direct ABC GPU, choose an Alembic file and run Scan Alembic.</p></div></li>
+        <li><div><span class="t">Install the ZIP</span><p class="d">Go to Edit → Preferences → Add-ons. Open the menu, choose <strong>Install from Disk</strong> and select ZURA_ABC_GPU_Importer_Blender51_Win64.zip. Leave it zipped.</p></div></li>
+        <li><div><span class="t">Enable Fast Baker Direct ABC GPU</span><p class="d">Search for Fast Baker in Add-ons and tick the box beside its name.</p></div></li>
+        <li><div><span class="t">Open the Fast Baker tab</span><p class="d">With the pointer over the 3D Viewport, press <strong>N</strong> if the sidebar is hidden. Select <strong>Fast Baker</strong> and expand <strong>Fast Baker Direct</strong>.</p></div></li>
       </ol>
-      <div class="actions">
-        <a class="btn btn--primary" href="https://github.com/ZURAVFX/ZURA-ABC-GPU-Importer/raw/refs/heads/main/dist/ZURA_ABC_GPU_Importer_Blender51_Win64.zip">Download add-on</a>
-        <a class="btn" href="https://github.com/ZURAVFX/ZURA-ABC-GPU-Importer/issues">Compatibility / bugs</a>
-      </div>
+    </section>
+
+    <section class="band workflow">
+      <div>
+      <h2>Scan the mesh and bake the animation</h2>
+      <p class="lede">Choose a polygon mesh whose vertex order and connections stay the same throughout the animation. Shape keys need every vertex to keep its place in the mesh.</p>
+      <ol class="steps" data-reveal>
+        <li><div><span class="t">Scan Alembic</span><p class="d">Choose your .abc file and click <strong>Scan Alembic</strong>. Check the mesh name and sample count. The first polygon mesh is selected by default. For an archive with several meshes, enter the path you want in <strong>Mesh Path</strong> and scan again.</p></div></li>
+        <li><div><span class="t">Set the frame range</span><p class="d"><strong>Start Frame</strong> and <strong>End Frame</strong> place the first and last samples on Blender’s timeline. For a cache with 24 samples, use frames 1 to 24 to place one sample on each frame.</p></div></li>
+        <li><div><span class="t">Bake Direct Alembic</span><p class="d">Click <strong>Bake Direct Alembic</strong> to create a mesh and write the animation as shape keys. If you cancel, the keys already written stay on the mesh.</p></div></li>
+      </ol>
       <div class="note">
-        <b>Before you bake</b>
-        Shape keys need matching vertex topology across samples, so heterogeneous-topology caches are rejected rather than producing unsafe geometry. This is an early public release. The CUDA comparison path is optional, and the direct Alembic reader is the main acceleration path.
+        <b>When to use GPU comparison</b>
+        If the mesh returns to its starting shape, <strong>Skip Identical</strong> can omit samples that match the first sample within your tolerance. Turn on <strong>Use GPU Compare</strong> to run that comparison with CUDA on a compatible NVIDIA GPU. The direct Alembic reader works without CUDA.
+      </div>
+      </div>
+      <figure class="detail">
+        <div class="mask-frame" style="cursor:default">
+          <img src="fast-baker-panel.png" width="280" height="538" alt="Fast Baker Direct shows frames 1 to 24, one mesh, 768 vertices, 23 keys baked and none skipped.">
+          <span class="mask-point mask-point--tl" aria-hidden="true"></span>
+          <span class="mask-point mask-point--tr" aria-hidden="true"></span>
+          <span class="mask-point mask-point--bl" aria-hidden="true"></span>
+          <span class="mask-point mask-point--br" aria-hidden="true"></span>
+        </div>
+      </figure>
+    </section>
+
+    <section class="band" id="compatibility">
+      <h2>What changed in 0.2.2?</h2>
+      <p class="lede">A bake could start on the second pose or skip a pause at the start of a clip. The first animated shape key now stays at zero until the mesh should begin to move.</p>
+      <div class="note"><b>Updating an existing project</b>The fix applies to new bakes. If an earlier bake starts on the wrong pose, install 0.2.2 and bake the source cache again.</div>
+      <ul class="rows" data-reveal>
+        <li><span class="n">01</span><span class="t">Windows 64-bit</span><span class="d">The ZIP contains a native module for CPython 3.13. We tested a clean installation in Blender 5.1.1 and 5.3.0 on Windows.</span></li>
+        <li><span class="n">02</span><span class="t">Playback checks</span><span class="d">In both versions, the first frame matched the source exactly. All 24 samples of the 768-vertex torus matched within 0.00001 Blender units. We also checked pauses, repeated samples and different frame ranges.</span></li>
+        <li><span class="n">03</span><span class="t">Mesh requirements</span><span class="d">The add-on rejected a cache whose vertex count changed during playback. The tests used CPU comparison. CUDA and cancellation were outside these checks.</span></li>
+      </ul>
+      <div class="actions">
+        <a class="btn btn--primary" href="https://github.com/ZURAVFX/ZURA-ABC-GPU-Importer/raw/refs/heads/main/dist/ZURA_ABC_GPU_Importer_Blender51_Win64.zip">Download v0.2.2 for Windows</a>
+        <a class="btn" href="https://github.com/ZURAVFX/ZURA-ABC-GPU-Importer/issues">Report a compatibility issue</a>
       </div>
     </section>
 
@@ -190,6 +228,12 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offse
 </footer>
 
 <script>
+  // Keep a local review of docs/ paired with its sibling dist/ ZIP.
+  if (location.protocol === "file:") {
+    document.querySelectorAll("a.btn--primary").forEach(link => {
+      link.href = "../dist/ZURA_ABC_GPU_Importer_Blender51_Win64.zip";
+    });
+  }
   if (document.documentElement.classList.contains("reveal-ready")) {
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
